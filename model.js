@@ -21,6 +21,10 @@ export function anakBaru() {
   return { id: idBaru('a'), tinggi_riser_cm: null, panjang_tread_cm: null };
 }
 
+// Mode kiri-kanan (t.tiga_titik): riser diukur juga di sisi kiri dan kanan anak tangga (sekitar 25 % dan 75 % lebar,
+// dilihat dari bawah tangga); tinggi_riser_cm = tengah. Untuk memeriksa beda tinggi kiri-kanan dan batas aman.
+export const adaTigaTitik = (t) => !!t.tiga_titik || t.anak.some((a) => ada(a.riser_kiri_cm) || ada(a.riser_kanan_cm));
+
 export function tanggaBaru(nAnak = 1) {
   return { id: idBaru('t'), anak: Array.from({ length: nAnak }, anakBaru), bordes_sesudah: null, foto: [] };
 }
@@ -114,12 +118,15 @@ export function eksporJson(dok) {
     format: FORMAT, versi: VERSI, diekspor: sekarang(),
     satuan: 'cm',
     keterangan: 'tangga ke-1, ke-2, ... dipisah bordes; nomor anak tangga mulai dari 1 lagi di setiap tangga '
-      + '(1 = paling bawah). tinggi_riser_cm = tegak antar-permukaan injakan; panjang_tread_cm = kedalaman injakan.',
+      + '(1 = paling bawah). tinggi_riser_cm = tegak antar-permukaan injakan; panjang_tread_cm = kedalaman injakan. '
+      + 'Tangga tiga_titik: tinggi_riser_cm diukur di tengah, riser_kiri_cm dan riser_kanan_cm di sisi kiri dan kanan.',
     lokasi: dok.lokasi.map((l) => ({
       nama: l.nama, id_studio: l.id_studio || null, dibuat: l.dibuat, diubah: l.diubah,
       tangga: l.tangga.map((t, i) => ({
         ke: i + 1,
-        anak_tangga: t.anak.map((a, j) => ({ nomor: j + 1, tinggi_riser_cm: a.tinggi_riser_cm, panjang_tread_cm: a.panjang_tread_cm })),
+        ...(adaTigaTitik(t) ? { tiga_titik: true } : {}),
+        anak_tangga: t.anak.map((a, j) => ({ nomor: j + 1, tinggi_riser_cm: a.tinggi_riser_cm, panjang_tread_cm: a.panjang_tread_cm,
+          ...(adaTigaTitik(t) ? { riser_kiri_cm: a.riser_kiri_cm ?? null, riser_kanan_cm: a.riser_kanan_cm ?? null } : {}) })),
         bordes_sesudah: t.bordes_sesudah ? { panjang_cm: t.bordes_sesudah.panjang_cm ?? null } : null,
         foto: (t.foto || []).map((f, k) => ({ berkas: namaBerkasFoto(l, i, k, f), anak_tangga: f.nomor ?? null,
           keterangan: f.keterangan || '', dibuat: f.dibuat, id: f.id, drive_id: f.drive_id || null })),
@@ -130,15 +137,17 @@ export function eksporJson(dok) {
 
 // Isi lembar Google Spreadsheet (ditulis ulang setiap sinkron) + keterangan foto untuk lembar Foto.
 export function tabelSheet(dok) {
-  const data = [['Lokasi', 'ID Studio', 'Tangga', 'No.', 'Tinggi riser (cm)', 'Panjang tread (cm)', 'Panjang bordes (cm)']];
+  const data = [['Lokasi', 'ID Studio', 'Tangga', 'No.', 'Tinggi riser (cm)', 'Panjang tread (cm)', 'Panjang bordes (cm)',
+    'Riser kiri (cm)', 'Riser kanan (cm)']];
   const ringkasan = [['Lokasi', 'ID Studio', 'Tangga', 'Jumlah anak tangga', 'Terisi lengkap', 'Riser rata-rata (cm)', 'Riser min',
     'Riser maks', 'Tread rata-rata (cm)', 'Tread min', 'Tread maks', 'Foto']];
   const foto = [];
   for (const l of dok.lokasi) {
     const ids = l.id_studio || '';
     l.tangga.forEach((t, i) => {
-      t.anak.forEach((a, j) => data.push([l.nama, ids, i + 1, j + 1, a.tinggi_riser_cm, a.panjang_tread_cm, null]));
-      if (t.bordes_sesudah) data.push([l.nama, ids, i + 1, 'bordes', null, null, t.bordes_sesudah.panjang_cm ?? null]);
+      t.anak.forEach((a, j) => data.push([l.nama, ids, i + 1, j + 1, a.tinggi_riser_cm, a.panjang_tread_cm, null,
+        a.riser_kiri_cm ?? null, a.riser_kanan_cm ?? null]));
+      if (t.bordes_sesudah) data.push([l.nama, ids, i + 1, 'bordes', null, null, t.bordes_sesudah.panjang_cm ?? null, null, null]);
       const r = ringkasTangga(t);
       ringkasan.push([l.nama, ids, i + 1, r.n, r.lengkap, r.riser?.rerata ?? null, r.riser?.min ?? null, r.riser?.maks ?? null,
         r.tread?.rerata ?? null, r.tread?.min ?? null, r.tread?.maks ?? null, (t.foto || []).length]);
@@ -174,7 +183,9 @@ function dariV2(data) {
     dibuat: teks(l.dibuat) || sekarang(), diubah: teks(l.diubah) || sekarang(),
     tangga: (l.tangga || []).map((t) => ({
       id: idBaru('t'),
-      anak: (t.anak_tangga || []).map((a) => ({ id: idBaru('a'), tinggi_riser_cm: angka(a.tinggi_riser_cm), panjang_tread_cm: angka(a.panjang_tread_cm) })),
+      ...(t.tiga_titik ? { tiga_titik: true } : {}),
+      anak: (t.anak_tangga || []).map((a) => ({ id: idBaru('a'), tinggi_riser_cm: angka(a.tinggi_riser_cm), panjang_tread_cm: angka(a.panjang_tread_cm),
+        ...(ada(a.riser_kiri_cm) || ada(a.riser_kanan_cm) ? { riser_kiri_cm: angka(a.riser_kiri_cm), riser_kanan_cm: angka(a.riser_kanan_cm) } : {}) })),
       bordes_sesudah: t.bordes_sesudah ? { panjang_cm: angka(t.bordes_sesudah.panjang_cm) } : null,
       // Gambar tidak ada di JSON: dipulihkan dari Google Drive (drive_id) atau dari ZIP foto (berkas_asal).
       foto: (t.foto || []).map((f) => ({ id: teks(f.id) || idBaru('f'), dibuat: teks(f.dibuat) || sekarang(),
