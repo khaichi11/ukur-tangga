@@ -21,8 +21,8 @@ export function anakBaru() {
   return { id: idBaru('a'), tinggi_riser_cm: null, panjang_tread_cm: null };
 }
 
-// Mode kiri-kanan (t.tiga_titik): riser diukur juga di sisi kiri dan kanan anak tangga (30 cm di kiri dan kanan
-// titik tengah, atau 15 cm dari tepi bila tangga < 90 cm; dilihat dari bawah tangga); tinggi_riser_cm = tengah. Untuk memeriksa beda tinggi kiri-kanan dan batas aman.
+// Mode kiri-kanan (t.tiga_titik): riser diukur juga di sisi kiri dan kanan anak tangga (15 cm dari tepi kiri
+// dan kanan; dilihat dari bawah tangga); tinggi_riser_cm = tengah. Untuk memeriksa beda tinggi kiri-kanan dan batas aman.
 export const adaTigaTitik = (t) => !!t.tiga_titik || t.anak.some((a) => ada(a.riser_kiri_cm) || ada(a.riser_kanan_cm));
 
 export function tanggaBaru(nAnak = 1) {

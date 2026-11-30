@@ -41,8 +41,8 @@ JSON UTF-8. Panjang dalam **cm** (satu desimal); belum diukur = `null`.
   tangga berikutnya. Anak tangga teratas sebelum bordes/lantai biasanya hanya
   punya riser.
 - `tiga_titik` (tangga, opsional, sejak v14 aplikasi): riser diukur di tiga tempat sepanjang lebar anak tangga.
-  `tinggi_riser_cm` = tengah, `riser_kiri_cm` dan `riser_kanan_cm` = 30 cm di kiri dan kanan titik tengah
-  (15 cm dari tepi bila tangga lebih sempit dari 90 cm), dilihat dari bawah tangga. Dipakai memeriksa beda tinggi kiri-kanan dan batas aman (tinggi terbesar ketiganya).
+  `tinggi_riser_cm` = tengah, `riser_kiri_cm` dan `riser_kanan_cm` = 15 cm dari tepi kiri dan kanan,
+  dilihat dari bawah tangga. Dipakai memeriksa beda tinggi kiri-kanan dan batas aman (tinggi terbesar ketiganya).
   `ukuran.csv` di Drive mendapat kolom `Riser kiri (cm)` dan `Riser kanan (cm)` di akhir hanya untuk tangga ini.
 - Nomor sama dengan nomor pelacak sistem RGB-D, yang juga mulai dari 1 lagi
   untuk setiap tangga baru.
