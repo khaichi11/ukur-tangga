@@ -203,11 +203,12 @@ function tulisData_(p) {
 // <akar>/<Lokasi>/Tangga <n>/ukuran.csv, hanya bila isinya berubah (sidik disimpan di properti skrip).
 function tulisUkuranTangga_(l, t, nomor) {
   const sel = function (v) { return v === null || v === undefined ? '' : '"' + String(v).replace(/"/g, '""') + '"'; };
-  // Tangga mode kiri-kanan: dua kolom tambahan di akhir (riser tengah tetap di kolom Tinggi riser).
-  const tiga = !!t.tiga_titik || (t.anak || []).some(function (a) { return a.riser_kiri_cm != null || a.riser_kanan_cm != null; });
-  const ekor = function (a) { return tiga ? [a ? a.riser_kiri_cm : '', a ? a.riser_kanan_cm : ''] : []; };
+  // Tangga mode kiri-kanan: empat kolom tambahan di akhir (riser/tread tengah tetap di kolom Tinggi riser/Panjang tread).
+  const SISI = ['riser_kiri_cm', 'riser_kanan_cm', 'tread_kiri_cm', 'tread_kanan_cm'];
+  const tiga = !!t.tiga_titik || (t.anak || []).some(function (a) { return SISI.some(function (k) { return a[k] != null; }); });
+  const ekor = function (a) { return tiga ? SISI.map(function (k) { return a && a[k] != null ? a[k] : ''; }) : []; };
   const baris = [['Lokasi', 'Tangga', 'No.', 'Tinggi riser (cm)', 'Panjang tread (cm)', 'Panjang bordes (cm)']
-    .concat(tiga ? ['Riser kiri (cm)', 'Riser kanan (cm)'] : []).map(sel).join(',')];
+    .concat(tiga ? ['Riser kiri (cm)', 'Riser kanan (cm)', 'Tread kiri (cm)', 'Tread kanan (cm)'] : []).map(sel).join(',')];
   (t.anak || []).forEach(function (a, j) { baris.push([l.nama, nomor, j + 1, a.tinggi_riser_cm, a.panjang_tread_cm, ''].concat(ekor(a)).map(sel).join(',')); });
   if (t.bordes_sesudah) baris.push([l.nama, nomor, 'bordes sesudahnya', '', '', t.bordes_sesudah.panjang_cm].concat(ekor(null)).map(sel).join(','));
   const teks = '\ufeff' + baris.join('\r\n') + '\r\n';

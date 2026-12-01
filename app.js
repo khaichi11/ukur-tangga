@@ -184,13 +184,13 @@ function kartuTangga(l, t, i) {
   const judul = `${l.tangga.length > 1 ? `Tangga ${i + 1}` : 'Tangga'} · ${t.anak.length} anak tangga`;
   const tiga = M.adaTigaTitik(t);
   const tabel = el('table', { class: `tabel${tiga ? ' tiga' : ''}` },
-    el('thead', {}, el('tr', {}, el('th', {}, 'No'), ...(tiga ? [el('th', {}, 'Riser kiri'), el('th', {}, 'Riser tengah'),
-      el('th', {}, 'Riser kanan')] : [el('th', {}, 'Tinggi riser')]), el('th', {}, 'Panjang tread'))),
+    el('thead', {}, el('tr', {}, el('th', {}, 'No'), ...(tiga ? ['Riser kiri', 'Riser tengah', 'Riser kanan', 'Tread kiri', 'Tread tengah', 'Tread kanan'].map((h) => el('th', {}, h))
+      : [el('th', {}, 'Tinggi riser'), el('th', {}, 'Panjang tread')]))),
     el('tbody', {}, t.anak.map((a, j) => barisAnak(l, t, a, j, rerata))));
   return el('section', { class: 'tangga', 'data-t': t.id },
     el('div', { class: 'kepala-tangga' }, el('div', { class: 'label-tangga' }, judul), rerata,
       el('button', { type: 'button', class: `kiri-kanan${tiga ? ' aktif' : ''}`, 'aria-pressed': String(tiga),
-        title: 'Ukur riser di kiri, tengah, dan kanan', onclick: () => alihTigaTitik(l, t) }, 'Kiri-kanan'),
+        title: 'Ukur riser dan tread di kiri, tengah, dan kanan', onclick: () => alihTigaTitik(l, t) }, 'Kiri-kanan'),
       el('button', { type: 'button', class: 'video-tangga', 'data-t': t.id, hidden: '', onclick: () => dialogVideo({ lokasi: l.id, tangga: t.id, judul: `Video · ${l.nama}${l.tangga.length > 1 ? ` · Tangga ${i + 1}` : ''}` }) }, 'Video'),
       R.bisaRekam() ? el('button', { type: 'button', class: 'rekam-tangga', 'data-t': t.id, onclick: () => rekamTangga(t) }, teksRekamTangga(t)) : ''),
     t.anak.length ? tabel : null,
@@ -205,16 +205,19 @@ function barisAnak(l, t, a, j, rerata) {
   const lengkap = () => M.ada(a.tinggi_riser_cm) && M.ada(a.panjang_tread_cm);
   const baris = el('tr', { class: lengkap() ? 'lengkap' : null });
   const segarkan = () => { baris.classList.toggle('lengkap', lengkap()); const r = teksRerata(t); rerata.textContent = r ? `rata-rata ${r}` : ''; };
-  const riser = M.adaTigaTitik(t) ? ['riser_kiri_cm', 'tinggi_riser_cm', 'riser_kanan_cm'] : ['tinggi_riser_cm'];
+  const tiga = M.adaTigaTitik(t);
+  const riser = tiga ? ['riser_kiri_cm', 'tinggi_riser_cm', 'riser_kanan_cm'] : ['tinggi_riser_cm'];
+  const tread = tiga ? ['tread_kiri_cm', 'panjang_tread_cm', 'tread_kanan_cm'] : ['panjang_tread_cm'];
   baris.append(el('td', { class: 'no' }, String(j + 1)),
-    ...riser.map((k) => el('td', {}, kotak(l, t, a, k, 'riser', segarkan))), el('td', {}, kotak(l, t, a, 'panjang_tread_cm', 'tread', segarkan)));
+    ...riser.map((k) => el('td', {}, kotak(l, t, a, k, 'riser', segarkan))),
+    ...tread.map((k) => el('td', {}, kotak(l, t, a, k, 'tread', segarkan))));
   return baris;
 }
 
 // Mode kiri-kanan hanya bisa dimatikan bila kolom kiri dan kanan masih kosong (data tidak hilang diam-diam).
 function alihTigaTitik(l, t) {
-  if (M.adaTigaTitik(t) && t.anak.some((a) => M.ada(a.riser_kiri_cm) || M.ada(a.riser_kanan_cm))) {
-    toast('Kosongkan dulu kolom riser kiri dan kanan untuk mematikan mode kiri-kanan.');
+  if (M.adaTigaTitik(t) && t.anak.some(M.adaSisi)) {
+    toast('Kosongkan dulu kolom kiri dan kanan (riser dan tread) untuk mematikan mode kiri-kanan.');
     return;
   }
   t.tiga_titik = !M.adaTigaTitik(t);
@@ -1255,13 +1258,13 @@ function xlsxUntuk(daftarLokasi) {
   const H = (v) => ({ v, gaya: 1 }), A = (v) => ({ v, gaya: 2 }), Y = (v) => ({ v, gaya: 4 }), YA = (v) => ({ v, gaya: 5 });
   const tiga = daftarLokasi.some((l) => l.tangga.some(M.adaTigaTitik));
   const data = [['Lokasi', 'Tangga', 'No.', 'Tinggi riser (cm)', 'Panjang tread (cm)', 'Panjang bordes (cm)',
-    ...(tiga ? ['Riser kiri (cm)', 'Riser kanan (cm)'] : [])].map(H)];
+    ...(tiga ? ['Riser kiri (cm)', 'Riser kanan (cm)', 'Tread kiri (cm)', 'Tread kanan (cm)'] : [])].map(H)];
   const ringkas = [['Lokasi', 'Tangga', 'Jumlah anak tangga', 'Riser rata-rata (cm)', 'Riser min', 'Riser maks',
     'Tread rata-rata (cm)', 'Tread min', 'Tread maks'].map(H)];
   for (const l of daftarLokasi) {
     l.tangga.forEach((t, i) => {
       t.anak.forEach((a, j) => data.push([l.nama, i + 1, j + 1, A(a.tinggi_riser_cm), A(a.panjang_tread_cm), null,
-        ...(tiga ? [A(a.riser_kiri_cm ?? null), A(a.riser_kanan_cm ?? null)] : [])]));
+        ...(tiga ? [A(a.riser_kiri_cm ?? null), A(a.riser_kanan_cm ?? null), A(a.tread_kiri_cm ?? null), A(a.tread_kanan_cm ?? null)] : [])]));
       if (t.bordes_sesudah) data.push([Y(l.nama), Y(i + 1), Y('bordes'), Y(null), Y(null), YA(t.bordes_sesudah.panjang_cm)]);
       const r = M.ringkasTangga(t);
       ringkas.push([l.nama, i + 1, t.anak.length, A(r.riser?.rerata ?? null), A(r.riser?.min ?? null), A(r.riser?.maks ?? null),
@@ -1332,8 +1335,8 @@ function cetak(daftar) {
   daftar.forEach((l, k) => {
     h += `<h2${k ? ' class="putus"' : ''}>${esc(l.nama)}</h2><table><thead><tr><th>Tangga</th><th>No.</th><th>Tinggi riser</th><th>Panjang tread</th></tr></thead><tbody>`;
     l.tangga.forEach((t, i) => {
-      const kk = M.adaTigaTitik(t) ? (a) => ` <small>(kiri ${fmt(a.riser_kiri_cm)} · kanan ${fmt(a.riser_kanan_cm)})</small>` : () => '';
-      t.anak.forEach((a, j) => { h += `<tr><td>${i + 1}</td><td>${j + 1}</td><td class="n">${fmt(a.tinggi_riser_cm)}${kk(a)}</td><td class="n">${fmt(a.panjang_tread_cm)}</td></tr>`; });
+      const kk = M.adaTigaTitik(t) ? (a, x) => ` <small>(kiri ${fmt(a[x + '_kiri_cm'])} · kanan ${fmt(a[x + '_kanan_cm'])})</small>` : () => '';
+      t.anak.forEach((a, j) => { h += `<tr><td>${i + 1}</td><td>${j + 1}</td><td class="n">${fmt(a.tinggi_riser_cm)}${kk(a, 'riser')}</td><td class="n">${fmt(a.panjang_tread_cm)}${kk(a, 'tread')}</td></tr>`; });
       const r = M.ringkasTangga(t);
       h += `<tr><td colspan="2"><i>rata-rata</i></td><td class="n"><i>${fmt(r.riser?.rerata)}</i></td><td class="n"><i>${fmt(r.tread?.rerata)}</i></td></tr>`;
       if (t.bordes_sesudah) h += `<tr class="bordes"><td colspan="2">Bordes</td><td colspan="2">${M.ada(t.bordes_sesudah.panjang_cm) ? `panjang ${fmt(t.bordes_sesudah.panjang_cm)} cm` : ''}</td></tr>`;
