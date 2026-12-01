@@ -321,10 +321,10 @@ function tulisLembarLokasi_(dok, sebelum) {
     const sidik = md5_(JSON.stringify(b.isi.map(function (r) { return r.map(function (v) { return v instanceof Date ? v.getTime() : v; }); })));
     if (prop.getProperty('SHS_' + l.id) === sidik) return;
     sh.clear();
-    sh.getRange(1, 1, b.isi.length, 7).setValues(b.isi);
-    sh.getRange(1, 1, 1, 7).setFontWeight('bold').setFontSize(13);
+    sh.getRange(1, 1, b.isi.length, b.lebar).setValues(b.isi);
+    sh.getRange(1, 1, 1, b.lebar).setFontWeight('bold').setFontSize(13);
     b.format.forEach(function (f) {
-      const r = sh.getRange(f.baris, 1, 1, 7);
+      const r = sh.getRange(f.baris, 1, 1, b.lebar);
       if (f.jenis === 'tangga') r.setFontWeight('bold').setBackground('#DBEAFE');
       else if (f.jenis === 'kepala') r.setFontWeight('bold').setBackground('#F3F4F6');
       else if (f.jenis === 'ringkas') r.setFontStyle('italic').setBackground('#F9FAFB');
@@ -332,6 +332,7 @@ function tulisLembarLokasi_(dok, sebelum) {
       else if (f.jenis === 'ubah') sh.getRange(f.baris, 4, 1, 3).setBackground('#FFEDD5');
     });
     if (b.isi.length > 1) sh.getRange(2, 2, b.isi.length - 1, 4).setNumberFormat('0.0');
+    if (b.isi.length > 1 && b.lebar > 7) sh.getRange(2, 8, b.isi.length - 1, b.lebar - 7).setNumberFormat('0.0');
     sh.setFrozenRows(1);
     sh.setColumnWidth(1, 150);
     prop.setProperty('SHS_' + l.id, sidik);
@@ -347,22 +348,32 @@ function tulisLembarLokasi_(dok, sebelum) {
   return hasil;
 }
 
+// Tangga mode kiri-kanan: empat kolom tambahan di kanan (riser/tread kiri dan kanan); riser/tread tengah tetap di kolom 2-3.
+const SISI_ = ['riser_kiri_cm', 'riser_kanan_cm', 'tread_kiri_cm', 'tread_kanan_cm'];
+const KOLOM_SISI_ = ['Riser kiri (cm)', 'Riser kanan (cm)', 'Tread kiri (cm)', 'Tread kanan (cm)'];
+function tigaTitik_(t) {
+  return !!t.tiga_titik || (t.anak || []).some(function (a) { return SISI_.some(function (k) { return a[k] != null; }); });
+}
+
 function isiLembarLokasi_(l, sebelum) {
   const isi = [], format = [];
-  const baris = function (r, jenis) { while (r.length < 7) r.push(''); isi.push(r); if (jenis) format.push({ baris: isi.length, jenis: jenis }); };
+  const lebar = (l.tangga || []).some(tigaTitik_) ? 7 + SISI_.length : 7;
+  const baris = function (r, jenis) { while (r.length < lebar) r.push(''); isi.push(r); if (jenis) format.push({ baris: isi.length, jenis: jenis }); };
   baris(['Lokasi: ' + l.nama, '', '', l.id_studio ? 'ID Studio: ' + l.id_studio : '', '', '', '']);
   (l.tangga || []).forEach(function (t, i) {
     baris([]);
     const anak = t.anak || [];
     baris(['Tangga ' + (i + 1) + ' · ' + anak.length + ' anak tangga'], 'tangga');
-    baris(['No.', 'Tinggi riser (cm)', 'Panjang tread (cm)', 'Riser sebelumnya', 'Tread sebelumnya', 'Terakhir diubah', 'Foto'], 'kepala');
+    const tiga = tigaTitik_(t);
+    baris(['No.', 'Tinggi riser (cm)', 'Panjang tread (cm)', 'Riser sebelumnya', 'Tread sebelumnya', 'Terakhir diubah', 'Foto']
+      .concat(tiga ? KOLOM_SISI_ : []), 'kepala');
     anak.forEach(function (a, j) {
       const ri = sebelum[a.id + '|Tinggi riser'], tr = sebelum[a.id + '|Panjang tread'];
       const waktu = [ri, tr].filter(function (x) { return x; }).map(function (x) { return x.waktu; })
         .sort(function (x, y) { return new Date(x) - new Date(y); }).pop() || '';
       const nFoto = (t.foto || []).filter(function (f) { return Number(f.nomor) === j + 1; }).length;
-      baris([j + 1, a.tinggi_riser_cm ?? '', a.panjang_tread_cm ?? '', ri ? ri.sebelum : '', tr ? tr.sebelum : '', waktu, nFoto || ''],
-        ri || tr ? 'ubah' : '');
+      baris([j + 1, a.tinggi_riser_cm ?? '', a.panjang_tread_cm ?? '', ri ? ri.sebelum : '', tr ? tr.sebelum : '', waktu, nFoto || '']
+        .concat(tiga ? SISI_.map(function (k) { return a[k] ?? ''; }) : []), ri || tr ? 'ubah' : '');
     });
     const r = angka_(anak.map(function (a) { return a.tinggi_riser_cm; })), d = angka_(anak.map(function (a) { return a.panjang_tread_cm; }));
     baris(['Rata-rata', rata_(r), rata_(d)], 'ringkas');
@@ -375,7 +386,7 @@ function isiLembarLokasi_(l, sebelum) {
       baris(['Bordes sesudah tangga ' + (i + 1), t.bordes_sesudah.panjang_cm ?? '', '', bo ? bo.sebelum : '', '', bo ? bo.waktu : ''], 'bordes');
     }
   });
-  return { isi: isi, format: format };
+  return { isi: isi, format: format, lebar: lebar };
 }
 
 // Urutan tab: Ringkasan, lembar lokasi (urut aplikasi), Riwayat, Foto, Data; lembar lain sesudahnya.
