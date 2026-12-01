@@ -184,9 +184,9 @@ function kartuTangga(l, t, i) {
   const judul = `${l.tangga.length > 1 ? `Tangga ${i + 1}` : 'Tangga'} · ${t.anak.length} anak tangga`;
   const tiga = M.adaTigaTitik(t);
   const tabel = el('table', { class: `tabel${tiga ? ' tiga' : ''}` },
-    el('thead', {}, el('tr', {}, el('th', {}, 'No'), ...(tiga ? ['Riser kiri', 'Riser tengah', 'Riser kanan', 'Tread kiri', 'Tread tengah', 'Tread kanan'].map((h) => el('th', {}, h))
+    el('thead', {}, el('tr', {}, el('th', {}, 'No'), ...(tiga ? ['', 'Kiri', 'Tengah', 'Kanan'].map((h) => el('th', {}, h))
       : [el('th', {}, 'Tinggi riser'), el('th', {}, 'Panjang tread')]))),
-    el('tbody', {}, t.anak.map((a, j) => barisAnak(l, t, a, j, rerata))));
+    el('tbody', {}, t.anak.flatMap((a, j) => barisAnak(l, t, a, j, rerata))));
   return el('section', { class: 'tangga', 'data-t': t.id },
     el('div', { class: 'kepala-tangga' }, el('div', { class: 'label-tangga' }, judul), rerata,
       el('button', { type: 'button', class: `kiri-kanan${tiga ? ' aktif' : ''}`, 'aria-pressed': String(tiga),
@@ -201,16 +201,23 @@ function kartuTangga(l, t, i) {
     stripFoto(l, t, i));
 }
 
+// Satu anak tangga = satu baris; pada mode kiri-kanan dua baris (Riser lalu Tread, masing-masing kiri/tengah/kanan)
+// agar setiap kotak cukup lebar untuk angka lengkap.
 function barisAnak(l, t, a, j, rerata) {
   const lengkap = () => M.ada(a.tinggi_riser_cm) && M.ada(a.panjang_tread_cm);
-  const baris = el('tr', { class: lengkap() ? 'lengkap' : null });
-  const segarkan = () => { baris.classList.toggle('lengkap', lengkap()); const r = teksRerata(t); rerata.textContent = r ? `rata-rata ${r}` : ''; };
   const tiga = M.adaTigaTitik(t);
-  const riser = tiga ? ['riser_kiri_cm', 'tinggi_riser_cm', 'riser_kanan_cm'] : ['tinggi_riser_cm'];
-  const tread = tiga ? ['tread_kiri_cm', 'panjang_tread_cm', 'tread_kanan_cm'] : ['panjang_tread_cm'];
-  baris.append(el('td', { class: 'no' }, String(j + 1)),
-    ...riser.map((k) => el('td', {}, kotak(l, t, a, k, 'riser', segarkan))),
-    ...tread.map((k) => el('td', {}, kotak(l, t, a, k, 'tread', segarkan))));
+  const baris = [el('tr', { class: lengkap() ? 'lengkap' : null })];
+  if (tiga) baris.push(el('tr', { class: `baris-tread${lengkap() ? ' lengkap' : ''}` }));
+  const segarkan = () => { for (const b of baris) b.classList.toggle('lengkap', lengkap()); const r = teksRerata(t); rerata.textContent = r ? `rata-rata ${r}` : ''; };
+  const sel = (k, jenis) => el('td', {}, kotak(l, t, a, k, jenis, segarkan));
+  if (!tiga) {
+    baris[0].append(el('td', { class: 'no' }, String(j + 1)), sel('tinggi_riser_cm', 'riser'), sel('panjang_tread_cm', 'tread'));
+    return baris;
+  }
+  baris[0].append(el('td', { class: 'no', rowspan: '2' }, String(j + 1)), el('td', { class: 'jenis' }, 'Riser'),
+    ...['riser_kiri_cm', 'tinggi_riser_cm', 'riser_kanan_cm'].map((k) => sel(k, 'riser')));
+  baris[1].append(el('td', { class: 'jenis' }, 'Tread'),
+    ...['tread_kiri_cm', 'panjang_tread_cm', 'tread_kanan_cm'].map((k) => sel(k, 'tread')));
   return baris;
 }
 

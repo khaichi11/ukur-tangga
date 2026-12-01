@@ -203,4 +203,13 @@ video.pratinjau-lensa { width: 100%; max-height: 40vh; background: #000000; bord
 .kepala-tangga .kiri-kanan { margin-left: 8px; min-height: 30px; padding: 0 10px; border-radius: 15px; border: 1px solid var(--garis);
   color: var(--redup); font-size: .85rem; font-weight: 600; white-space: nowrap; background: transparent; }
 .kepala-tangga .kiri-kanan.aktif { color: var(--biru); border-color: var(--biru); }
-.tabel.tiga th { font-size: .7rem; }
+.tabel.tiga th:nth-child(2), .tabel.tiga td.jenis { width: 56px; }
+.tabel.tiga td.jenis { font-size: .75rem; font-weight: 600; color: var(--redup); text-align: center; }
+.tabel.tiga td.no, .tabel.tiga tr.baris-tread td { border-bottom: 1px solid var(--garis); }
+.tabel.tiga tr.baris-tread td.jenis { color: var(--hijau, var(--redup)); }
+@media (max-width: 480px) {
+  .tabel.tiga th:first-child, .tabel.tiga td.no { width: 34px; }
+  .tabel.tiga th:nth-child(2), .tabel.tiga td.jenis { width: 46px; }
+  .tabel.tiga .sel { padding: 0 6px; }
+  .tabel.tiga .sel span { display: none; }
+}
